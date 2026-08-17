@@ -28,6 +28,18 @@
   ansible.builtin.import_role:
     name: httpd
   vars:
+    _repo_server_options:
+      - Options +FollowSymlinks +Indexes
+      - AllowOverride None
+      - AddOutputFilterByType DEFLATE application/json
+      - AddOutputFilterByType DEFLATE text/javascript
+      - AddOutputFilterByType DEFLATE text/plain
+      - AddOutputFilterByType DEFLATE text/xml
+    _repo_server_rewrite_options:
+      - RewriteEngine On
+      - RewriteCond %{REQUEST_FILENAME} !-f
+      - RewriteCond %{REQUEST_FILENAME} !-d
+      - RewriteRule ^/?os-releases/[^/]+/[^/]+/simple/([^/]+)/?$ {{ repo_pypi_url }}/$1/ [R=302,L]
     httpd_service_user_name: "{{ repo_service_user_name }}"
     httpd_service_group_name: "{{ repo_service_group_name }}"
     httpd_pki_dir: "{{ repo_pki_dir }}"
@@ -47,13 +59,7 @@
           - 'Header set X-WHOAMI "OpenStack Private Slushee Repository {{ inventory_hostname }}"'
         directories:
           - path: "{{ repo_server_directory_root }}"
-            options:
-              - Options +FollowSymlinks +Indexes
-              - AllowOverride None
-              - AddOutputFilterByType DEFLATE application/json
-              - AddOutputFilterByType DEFLATE text/javascript
-              - AddOutputFilterByType DEFLATE text/plain
-              - AddOutputFilterByType DEFLATE text/xml
+            options: "{{ _repo_server_options + (repo_pypi_url | length > 0) | ternary(_repo_server_rewrite_options, []) }}"
         ssl: "{{ repo_backend_ssl | ternary(_repo_httpd_vhost_ssl, false) }}"
   tags:
     - repo_server-install
